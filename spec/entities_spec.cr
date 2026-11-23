@@ -140,6 +140,26 @@ module PlaceOS::Tasks
         Model::Organisation.find!(backfilled.id.not_nil!).partner_staff.should be_false
         Model::Partner.where(management: true).count.should eq 0
       end
+
+      it "refuses to choose between duplicate authorities for the configured hostname" do
+        authority = Model::Generator.authority("https://first.example.com").save!
+        duplicate = Model::Generator.authority("https://second.example.com").save!
+
+        PgORM::Database.transaction do |tx|
+          # A legacy database with duplicate domains does not have this index.
+          tx.connection.exec("DROP INDEX IF EXISTS authority_domain_unique", args: [] of String)
+          tx.connection.exec("UPDATE authority SET domain = $1 WHERE id = $2", args: [authority.domain, duplicate.id.as(String)])
+
+          expect_raises(Exception, /authority for .* is ambiguous/) do
+            Entities.create_management_organisation(authority)
+          end
+
+          Model::Authority.find!(authority.id.as(String)).organisation_id.should be_nil
+          Model::Authority.find!(duplicate.id.as(String)).organisation_id.should be_nil
+          Model::Partner.where(management: true).count.should eq 0
+          raise DB::Rollback.new
+        end
+      end
     end
   end
 end

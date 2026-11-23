@@ -31,6 +31,7 @@ module PlaceOS
         ).save!
         authority.organisation_id = organisation.id
         authority.save!
+        operator = Model::Generator.partner(management: true).save!
 
         existing_admin = Entities.create_user(authority, email: "administrator@example.com", password: "existing-test-password", sys_admin: true)
         other = Model::Generator.authority("other-customer.example.com").save!
@@ -43,6 +44,7 @@ module PlaceOS
         persisted = Model::Authority.find!(authority.id.as(String))
         persisted.organisation_id.should eq organisation.id
         persisted.organisation.not_nil!.partner_staff.should be_true
+        persisted.organisation.not_nil!.partner_id.should eq operator.id
         persisted.organisation.not_nil!.partner.not_nil!.management.should be_true
         persisted_admin = Model::User.find_by_email(authority.id.as(String), "administrator@example.com").not_nil!
         persisted_admin.id.should eq existing_admin.id
