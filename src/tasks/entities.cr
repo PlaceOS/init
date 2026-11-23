@@ -35,41 +35,64 @@ module PlaceOS::Tasks::Entities
     raise e
   end
 
-  # Preserve an existing customer's ownership and configuration. Only a newly
-  # created bootstrap authority without an organisation seeds platform staff.
-  # Moving a legacy customer into management requires explicit reconciliation.
+  # The domain configured for init is the platform's management domain.
+  # Keep its existing estate under the same organisation on upgrade.
   def create_management_organisation(
     authority : Model::Authority,
     partner_name : String = "PlaceOS",
   ) : Model::Organisation
-    if organisation_id = authority.organisation_id
-      return Model::Organisation.find!(organisation_id)
-    end
+    result = nil.as(Model::Organisation?)
+    PgORM::Database.transaction do |tx|
+      # Keep the exclusivity check valid while granting cluster reach.
+      tx.connection.exec("LOCK TABLE authority, organisations, partners IN SHARE ROW EXCLUSIVE MODE", args: [] of String)
+      current = Model::Authority.find!(authority.id.as(String))
+      if current.domain != authority.domain || Model::Authority.where(domain: current.domain).count != 1
+        raise "cannot configure management reach: authority for #{authority.domain} is ambiguous or changed during startup"
+      end
 
-    partner = upsert_document(Model::Partner.where(management: true)) do
-      Log.info { {message: "creating management Partner", name: partner_name} }
-      Model::Partner.new(name: partner_name, description: "Platform operator (management partner)").tap do |new_partner|
-        new_partner.management = true
+      if organisation = current.organisation
+        result = organisation
+        next if organisation.partner_staff && organisation.partner.try(&.management)
+
+        if organisation.authorities.count != 1
+          raise "cannot configure management reach for #{current.domain}: shared organisation #{organisation.id} owns other domains"
+        end
+
+        organisation.partner_id = management_partner(partner_name).id
+        organisation.partner_staff = true
+        organisation.save!
+        Log.info { {message: "enabled management reach for configured domain", authority: current.id, organisation: organisation.id.to_s} }
+      else
+        partner = management_partner(partner_name)
+        organisation = upsert_document(Model::Organisation.where(partner_id: partner.id, partner_staff: true)) do
+          Log.info { {message: "creating staff Organisation", name: current.name} }
+          Model::Organisation.new(name: "#{partner_name} staff", description: "Staff of the management partner").tap do |new_org|
+            new_org.partner_id = partner.id
+            new_org.partner_staff = true
+            new_org.payer = Model::Organisation::PAYER_ORGANISATION
+          end
+        end
+
+        current.organisation_id = organisation.id
+        current.save!
+        result = organisation
+        Log.info { {message: "attached configured Authority to staff Organisation", authority: current.id, organisation: organisation.id.to_s} }
       end
     end
 
-    organisation = upsert_document(Model::Organisation.where(partner_id: partner.id, partner_staff: true)) do
-      Log.info { {message: "creating staff Organisation", name: authority.name} }
-      Model::Organisation.new(name: "#{partner_name} staff", description: "Staff of the management partner").tap do |new_org|
-        new_org.partner_id = partner.id
-        new_org.partner_staff = true
-        new_org.payer = Model::Organisation::PAYER_ORGANISATION
-      end
-    end
-
-    authority.organisation_id = organisation.id
-    authority.save!
-    Log.info { {message: "attached new bootstrap Authority to staff Organisation", authority: authority.id, organisation: organisation.id.to_s} }
-
-    organisation
+    result.not_nil!
   rescue e
     log_fail("Organisation", e)
     raise e
+  end
+
+  private def management_partner(name : String) : Model::Partner
+    upsert_document(Model::Partner.where(management: true)) do
+      Log.info { {message: "creating management Partner", name: name} }
+      Model::Partner.new(name: name, description: "Platform operator (management partner)").tap do |partner|
+        partner.management = true
+      end
+    end
   end
 
   def create_interface(

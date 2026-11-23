@@ -1,6 +1,8 @@
-# Tenancy bootstrap upgrade safety
+# Tenancy management bootstrap on upgrade
 
-- [x] Obtain CI assertion failures for existing customer preservation and default bootstrap (1ce02b1, CI 43971923707).
-- [x] Preserve customer ownership, names, configuration and grants on every normal startup.
-- [x] Preserve fresh platform-management bootstrap privileges; refuse implicit legacy customer adoption.
-- [ ] Verify formatting, lint, native semantic checks and GitHub CI.
+- [x] Reproduce missing cluster reach for the existing configured domain in startup specs.
+- [x] Promote the configured domain's exclusive organisation in place, preserving its estate, grants, configuration and users.
+- [x] Keep fresh and unowned domain bootstrap working and refuse ambiguous or shared-domain promotion.
+- [ ] Verify the refreshed models pin, runtime specs and GitHub CI.
+
+Tracking: PlaceOS/rest-api#472 and PlaceOS/init#105.
