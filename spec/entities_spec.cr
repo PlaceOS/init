@@ -78,14 +78,17 @@ module PlaceOS::Tasks
         Model::Organisation.where(partner_staff: true).count.should eq 1
       end
 
-      it "preserves a backfilled customer's estate and grants" do
+      it "promotes a backfilled organisation in place and preserves its estate and grants" do
         authority = Model::Generator.authority("https://first.example.com").save!
         backfilled = backfilled_organisation(authority)
         zone = owned_zone(backfilled)
         grant = organisation_grant(backfilled).save!
 
-        Entities.create_management_organisation(authority)
+        promoted = Entities.create_management_organisation(authority)
 
+        promoted.id.should eq backfilled.id
+        promoted.partner_staff.should be_true
+        promoted.partner.not_nil!.management.should be_true
         Model::Authority.find!(authority.id.as(String)).organisation_id.should eq backfilled.id
         Model::Zone.find!(zone.id.as(String)).organisation_id.should eq backfilled.id
         Model::Grant.find!(grant.id.not_nil!).scope_id.should eq backfilled.id.to_s
@@ -121,17 +124,21 @@ module PlaceOS::Tasks
         Model::Zone.find!(zone.id.as(String)).organisation_id.should eq backfilled.id
       end
 
-      it "leaves an organisation that owns other domains" do
+      it "refuses to promote a shared customer organisation" do
         authority = Model::Generator.authority("https://first.example.com").save!
         backfilled = backfilled_organisation(authority)
         other = Model::Generator.authority("https://second.example.com")
         other.organisation_id = backfilled.id
         other.save!
 
-        Entities.create_management_organisation(authority)
+        expect_raises(Exception, /shared organisation/) do
+          Entities.create_management_organisation(authority)
+        end
 
         Model::Authority.find!(authority.id.as(String)).organisation_id.should eq backfilled.id
-        Model::Organisation.find?(backfilled.id.not_nil!).should_not be_nil
+        Model::Authority.find!(other.id.as(String)).organisation_id.should eq backfilled.id
+        Model::Organisation.find!(backfilled.id.not_nil!).partner_staff.should be_false
+        Model::Partner.where(management: true).count.should eq 0
       end
     end
   end

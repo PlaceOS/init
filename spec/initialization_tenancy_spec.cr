@@ -7,7 +7,7 @@ module PlaceOS
       true
     end
 
-    def self.start_customer_install(domain : String)
+    def self.start_platform_install(domain : String)
       Initialization.start(
         application_name: "backoffice",
         domain: domain,
@@ -22,8 +22,8 @@ module PlaceOS
       )
     end
 
-    describe "customer tenancy bootstrap" do
-      it "keeps an existing customer's configured domain out of management staff" do
+    describe "platform tenancy bootstrap" do
+      it "gives the configured legacy domain cluster reach in its existing organisation" do
         authority = Model::Generator.authority("customer.example.com").save!
         organisation = Model::Organisation.new(
           name: "Existing customer",
@@ -32,16 +32,31 @@ module PlaceOS
         authority.organisation_id = organisation.id
         authority.save!
 
-        start_customer_install(authority.domain)
+        existing_admin = Entities.create_user(authority, email: "administrator@example.com", password: "existing-test-password", sys_admin: true)
+        other = Model::Generator.authority("other-customer.example.com").save!
+        other_organisation = Model::Generator.organisation.save!
+        other.organisation_id = other_organisation.id
+        other.save!
+
+        2.times { start_platform_install(authority.domain) }
 
         persisted = Model::Authority.find!(authority.id.as(String))
         persisted.organisation_id.should eq organisation.id
-        persisted.organisation.not_nil!.partner_staff.should be_false
-        Model::Partner.where(management: true).count.should eq 0
+        persisted.organisation.not_nil!.partner_staff.should be_true
+        persisted.organisation.not_nil!.partner.not_nil!.management.should be_true
+        persisted_admin = Model::User.find_by_email(authority.id.as(String), "administrator@example.com").not_nil!
+        persisted_admin.id.should eq existing_admin.id
+        persisted_admin.password_digest.should eq existing_admin.password_digest
+        Model::Partner.where(management: true).count.should eq 1
+        Model::Organisation.where(partner_staff: true).count.should eq 1
+        other_owner = Model::Authority.find!(other.id.as(String)).organisation.not_nil!
+        other_owner.id.should eq other_organisation.id
+        other_owner.partner_id.should eq other_organisation.partner_id
+        other_owner.partner_staff.should be_false
       end
 
       it "preserves management privileges for a fresh platform bootstrap" do
-        start_customer_install("fresh-customer.example.com")
+        start_platform_install("fresh-customer.example.com")
 
         authority = Model::Authority.find_by_domain("fresh-customer.example.com").not_nil!
         organisation = authority.organisation.not_nil!
@@ -50,13 +65,14 @@ module PlaceOS
         Model::User.find_by_email(authority.id.as(String), "administrator@example.com").not_nil!.sys_admin.should be_true
       end
 
-      it "does not treat an existing unowned authority as a fresh management bootstrap" do
+      it "attaches an existing unowned configured domain to management staff" do
         authority = Model::Generator.authority("legacy-unowned.example.com").save!
 
-        start_customer_install(authority.domain)
+        start_platform_install(authority.domain)
 
-        Model::Authority.find!(authority.id.as(String)).organisation_id.should be_nil
-        Model::Partner.where(management: true).count.should eq 0
+        owner = Model::Authority.find!(authority.id.as(String)).organisation.not_nil!
+        owner.partner_staff.should be_true
+        owner.partner.not_nil!.management.should be_true
       end
     end
   end
