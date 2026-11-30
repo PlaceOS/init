@@ -8,7 +8,9 @@ module PlaceOS::Utils::PostgresDB
     postfix = "_#{postfix}" unless postfix.blank?
 
     filename = "#{directory}/postgresql_dump_#{Time.utc.to_unix}#{postfix}.dump.gz"
-    arguments = ["-F", "c", "-U", user, "-h", host, "-p", port.to_s, "-d", db, "-Z", "9", "-f", filename]
+    # exclude EDB Postgres Advanced Server's `sys` schema (Oracle compat objects the app user
+    # typically cannot read, which aborts the dump). No-op on community Postgres.
+    arguments = ["-F", "c", "-U", user, "-h", host, "-p", port.to_s, "-d", db, "-N", "sys", "-Z", "9", "-f", filename]
 
     output = IO::Memory.new
     ENV["PGPASSWORD"] = password
