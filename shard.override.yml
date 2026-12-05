@@ -2,7 +2,7 @@ dependencies:
   # PPT-526: build against the multi-tenancy data layer until models #332 merges
   placeos-models:
     github: placeos/models
-    branch: PPT-526-partner-client
+    commit: 04f205539c1d8be9637c54c1360f8950e4134e99
 
   retriable:
     github: Sija/retriable.cr

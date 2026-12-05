@@ -86,7 +86,8 @@ RUN for binary in /app/bin/* /usr/bin/pg_dump /usr/bin/pg_restore /usr/bin/psql;
     done
 
 # PPT-526: the tenancy migrations live on this branch until models #332 merges
-RUN git clone --branch PPT-526-partner-client https://github.com/PlaceOS/models
+RUN git clone --branch PPT-526-partner-client https://github.com/PlaceOS/models \
+    && git -C models checkout --detach 04f205539c1d8be9637c54c1360f8950e4134e99
 
 # Create tmp directory with proper permissions
 RUN rm -rf /tmp && mkdir -p /tmp && chmod 1777 /tmp
