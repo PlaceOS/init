@@ -4,8 +4,8 @@ WORKDIR /app
 
 COPY . /app
 
-# NOTE:: add `--branch my-new-model-branch` if you want to test a particular branch
-RUN git clone https://github.com/PlaceOS/models
+# Use the same Models release as shard.lock.
+RUN git clone --branch v9.126.0 --depth 1 https://github.com/PlaceOS/models
 RUN mv ./models/migration/db ./db
 
 ENV PATH /app/bin:$PATH

@@ -43,8 +43,10 @@ COPY src src
 
 RUN mkdir -p /app/bin
 
+# Limit LLVM workers while Buildx compiles both architectures concurrently.
 # Build init
 RUN shards build \
+      --threads=1 \
       --debug \
       --ignore-crystal-version \
       --skip-postinstall \
@@ -55,6 +57,7 @@ RUN shards build \
       --link-flags "-no-pie -Wl,-no-pie -Wl,--eh-frame-hdr -Wl,--build-id -rdynamic -Wl,--export-dynamic -lunwind -llzma"
 
 RUN crystal build src/sam.cr -o bin/task \
+      --threads=1 \
       --debug \
       --error-trace \
       --no-color \
@@ -63,6 +66,7 @@ RUN crystal build src/sam.cr -o bin/task \
       --link-flags "-no-pie -Wl,-no-pie -Wl,--eh-frame-hdr -Wl,--build-id -rdynamic -Wl,--export-dynamic -lunwind -llzma"
 
 RUN crystal build src/generate-secrets.cr -o bin/generate-secrets \
+      --threads=1 \
       --debug \
       --error-trace \
       --no-color \
@@ -80,8 +84,6 @@ RUN for binary in /app/bin/* /usr/bin/pg_dump /usr/bin/pg_restore /usr/bin/psql;
         grep '^/' | \
         xargs -I % sh -c 'mkdir -p $(dirname deps%); cp % deps%;'; \
     done
-
-RUN git clone https://github.com/PlaceOS/models
 
 # Create tmp directory with proper permissions
 RUN rm -rf /tmp && mkdir -p /tmp && chmod 1777 /tmp
@@ -120,6 +122,6 @@ COPY --from=build /app/bin /app/bin
 COPY --from=build /usr/bin/pg_dump /pg_dump
 COPY --from=build /usr/bin/pg_restore /pg_restore
 COPY --from=build /usr/bin/psql /psql
-COPY --from=build /app/models/migration/db /app/db
+COPY --from=build /app/lib/placeos-models/migration/db /app/db
 
 CMD ["/app/bin/start"]

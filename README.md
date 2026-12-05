@@ -132,6 +132,26 @@ The default entrypoint to the init container generates a User, Authority, and Ap
 - `backoffice_branch`: `PLACE_BACKOFFICE_BRANCH`, `build/prod` or `build/dev` dependent on environment.
 - `backoffice_commmit`: `PLACE_BACKOFFICE_COMMIT` ||`"HEAD"`
 
+### Management access on an existing cluster
+
+Set `PLACE_DOMAIN` to the platform administrator's hostname and run normal
+init startup with the cluster's existing database connection and secrets.
+On an upgrade, init marks that domain's organisation as staff of the management
+partner in place. The domain, existing users and credentials, organisation ID,
+estate, configuration and organisation grants are preserved. An unowned or new
+configured domain is attached to a management staff organisation.
+
+Duplicate records for the configured hostname require resolution first. If its
+organisation also owns another domain, init refuses to promote the shared
+organisation because that would give the other domain's administrators cluster
+reach. Use a domain with an exclusive organisation or review the shared
+ownership before promoting it.
+
+Sign in as a system administrator on `PLACE_DOMAIN` and verify that
+`/api/engine/v2/organisations/current` reports `reach: cluster`. Use the REST
+reconciliation inventory to review unresolved ownership before enabling
+`PLACE_TENANCY_ENFORCE` for customer traffic.
+
 ## Backup Container
 
 `Dockerfile.pg-backup` generates a container that will backup the state of PG to `S3` or `Azure Storage` depending on the environment variables.

@@ -155,7 +155,7 @@ shards:
 
   placeos-models:
     git: https://github.com/placeos/models.git
-    version: 9.125.0
+    version: 9.126.0
 
   sam:
     git: https://github.com/imdrasil/sam.cr.git
