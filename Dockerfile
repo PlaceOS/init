@@ -85,10 +85,6 @@ RUN for binary in /app/bin/* /usr/bin/pg_dump /usr/bin/pg_restore /usr/bin/psql;
         xargs -I % sh -c 'mkdir -p $(dirname deps%); cp % deps%;'; \
     done
 
-# PPT-526: the tenancy migrations live on this branch until models #332 merges
-RUN git clone --branch PPT-526-partner-client https://github.com/PlaceOS/models \
-    && git -C models checkout --detach 04f205539c1d8be9637c54c1360f8950e4134e99
-
 # Create tmp directory with proper permissions
 RUN rm -rf /tmp && mkdir -p /tmp && chmod 1777 /tmp
 
@@ -126,6 +122,6 @@ COPY --from=build /app/bin /app/bin
 COPY --from=build /usr/bin/pg_dump /pg_dump
 COPY --from=build /usr/bin/pg_restore /pg_restore
 COPY --from=build /usr/bin/psql /psql
-COPY --from=build /app/models/migration/db /app/db
+COPY --from=build /app/lib/placeos-models/migration/db /app/db
 
 CMD ["/app/bin/start"]
