@@ -1,3 +1,9 @@
+## v0.38.0 (2026-12-05)
+
+### Feat
+
+- bootstrap tenancy on the configured domain
+
 ## v0.37.1 (2026-11-02)
 
 ### Fix
