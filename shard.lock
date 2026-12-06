@@ -79,7 +79,7 @@ shards:
 
   google:
     git: https://github.com/placeos/google.git
-    version: 3.5.0
+    version: 3.5.1
 
   habitat:
     git: https://github.com/luckyframework/habitat.git
@@ -103,7 +103,7 @@ shards:
 
   jwt:
     git: https://github.com/crystal-community/jwt.git
-    version: 1.8.0
+    version: 2.1.0
 
   log_helper:
     git: https://github.com/spider-gazelle/log_helper.git
@@ -127,7 +127,7 @@ shards:
 
   openssl_ext:
     git: https://github.com/spider-gazelle/openssl_ext.git
-    version: 2.10.0
+    version: 2.11.0
 
   pars:
     git: https://github.com/spider-gazelle/pars.git
