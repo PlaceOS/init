@@ -44,27 +44,41 @@ module PlaceOS::Tasks::Secrets
     end
   end
 
+  # Rotates one encrypted field across every record of a model, logs a summary
+  # for it and adds its counts to `totals`. `level` and `id` are expressions
+  # evaluated per record, which is available as `model`.
+  macro rotate_all(totals, kind, klass, field, level, id)
+    %counts = Hash(RotateResult, Int32).new(0)
+    {{ klass }}.all.each do |model|
+      %counts[update_secret(old_secret, model, {{ field }}, {{ level }}, {{ id }})] += 1
+    end
+    log_rotation({{ kind }}, %counts)
+    %counts.each { |%result, %count| {{ totals }}[%result] += %count }
+  end
+
   # Attempts every record, then returns the number that failed to rotate
   def rotate_secret(old_secret : String) : Int32
     Log.info { "rotating encrypted values to the new PLACE_SERVER_SECRET" }
 
-    settings = Hash(RotateResult, Int32).new(0)
-    Model::Settings.all.each do |model|
-      level = model.encryption_level
-      encryption_id = model.parent_id.as(String)
-      settings[update_secret(old_secret, model, settings_string, level, encryption_id)] += 1
-    end
-    log_rotation("settings", settings)
+    totals = Hash(RotateResult, Int32).new(0)
+    never_display = Encryption::Level::NeverDisplay
 
-    repositories = Hash(RotateResult, Int32).new(0)
-    Model::Repository.all.each do |model|
-      encryption_id = model.id.as(String)
-      repositories[update_secret(old_secret, model, password, Encryption::Level::NeverDisplay, encryption_id)] += 1
-    end
-    log_rotation("repository passwords", repositories)
+    # The level and id passed here must match what each model uses when it encrypts
+    rotate_all(totals, "settings", Model::Settings, settings_string,
+      model.encryption_level, model.parent_id.as(String))
+    rotate_all(totals, "repository passwords", Model::Repository, password,
+      never_display, model.id.as(String))
+    rotate_all(totals, "tenant credentials", Model::Tenant, credentials,
+      never_display, model.domain)
+    rotate_all(totals, "storage secrets", Model::Storage, access_secret,
+      never_display, model.authority_id || model.access_key)
+    rotate_all(totals, "device proxy secrets", Model::DeviceProxy, secrets,
+      never_display, model.authority_id)
+    rotate_all(totals, "signage AI provider credentials", Model::SignageAIProvider, credentials,
+      never_display, model.authority_id || "shared")
 
-    rotated = settings[RotateResult::Rotated] + repositories[RotateResult::Rotated]
-    failed = settings[RotateResult::Failed] + repositories[RotateResult::Failed]
+    rotated = totals[RotateResult::Rotated]
+    failed = totals[RotateResult::Failed]
     if failed.zero?
       Log.info { "rotated #{rotated} encrypted values, 0 failed" }
     else
