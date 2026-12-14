@@ -47,13 +47,27 @@ module PlaceOS::Tasks::Secrets
   # Rotates one encrypted field across every record of a model, logs a summary
   # for it and adds its counts to `totals`. `level` and `id` are expressions
   # evaluated per record, which is available as `model`.
+  #
+  # Skipped if the model's table doesn't exist, as on clusters migrated to an
+  # older schema than the models version this task was built with.
   macro rotate_all(totals, kind, klass, field, level, id)
-    %counts = Hash(RotateResult, Int32).new(0)
-    {{ klass }}.all.each do |model|
-      %counts[update_secret(old_secret, model, {{ field }}, {{ level }}, {{ id }})] += 1
+    %table = {{ klass }}.table_name
+    if table_exists?(%table)
+      %counts = Hash(RotateResult, Int32).new(0)
+      {{ klass }}.all.each do |model|
+        %counts[update_secret(old_secret, model, {{ field }}, {{ level }}, {{ id }})] += 1
+      end
+      log_rotation({{ kind }}, %counts)
+      %counts.each { |%result, %count| {{ totals }}[%result] += %count }
+    else
+      Log.info { "skipping #{{{ kind }}}: table #{%table} does not exist" }
     end
-    log_rotation({{ kind }}, %counts)
-    %counts.each { |%result, %count| {{ totals }}[%result] += %count }
+  end
+
+  private def table_exists?(table : String) : Bool
+    PgORM::Database.connection do |db|
+      db.query_one("SELECT to_regclass($1) IS NOT NULL", args: [table], as: Bool)
+    end
   end
 
   # Attempts every record, then returns the number that failed to rotate

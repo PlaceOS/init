@@ -130,6 +130,22 @@ module PlaceOS::Tasks
       values.zip(plain) { |value, text| value.decrypt.should eq text }
     end
 
+    it "skips a model whose table doesn't exist and rotates the rest" do
+      values = encrypted_values.reject(&.table.==("device_proxies"))
+      plain = values.map(&.reencrypt_with(OLD_SECRET))
+      reencrypt_settings_versions(OLD_SECRET)
+
+      # As on a cluster migrated to an older schema
+      PgORM::Database.exec_sql %(ALTER TABLE "device_proxies" RENAME TO "device_proxies_hidden")
+      begin
+        Secrets.rotate_secret(OLD_SECRET).should eq 0
+      ensure
+        PgORM::Database.exec_sql %(ALTER TABLE "device_proxies_hidden" RENAME TO "device_proxies")
+      end
+
+      values.zip(plain) { |value, text| value.decrypt.should eq text }
+    end
+
     it "leaves unencrypted values alone" do
       zone = Model::Generator.zone.save!
       plain = Model::Generator.settings(
