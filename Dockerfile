@@ -56,9 +56,10 @@ RUN shards build \
       --frame-pointers=always \
       --link-flags "-no-pie -Wl,-no-pie -Wl,--eh-frame-hdr -Wl,--build-id -rdynamic -Wl,--export-dynamic -lunwind -llzma"
 
+# No --debug: with debug info this compile needs over 15GB and fails on CI runners
+# with "ResourceExhausted ... cannot allocate memory" (about 4GB without it)
 RUN crystal build src/sam.cr -o bin/task \
       --threads=1 \
-      --debug \
       --error-trace \
       --no-color \
       --static \
