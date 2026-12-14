@@ -263,7 +263,8 @@ namespace "secret" do
     abort("PLACE_SERVER_SECRET is unset") if ENV["PLACE_SERVER_SECRET"]?.presence.nil?
 
     old_secret = (args["old_secret"]? || ENV["OLD_PLACE_SERVER_SECRET"]? || abort("old_secret argument or OLD_PLACE_SERVER_SECRET environment variable is required")).to_s
-    PlaceOS::Tasks.rotate_secret(old_secret)
+    failed = PlaceOS::Tasks.rotate_secret(old_secret)
+    exit(1) unless failed.zero?
   end
 end
 
