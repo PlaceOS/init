@@ -1,4 +1,8 @@
-## Unreleased
+## v0.38.1 (2026-12-16)
+
+### Fix
+
+- migrate and rotate encrypted settings and credentials ([#110](https://github.com/PlaceOS/init/pull/110))
 
 ## v0.38.0 (2026-12-05)
 
