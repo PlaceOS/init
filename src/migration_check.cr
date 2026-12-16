@@ -21,6 +21,8 @@ module PlaceOS
       check_migration!(Micrate.up(db), "database migration")
       count = Model::Settings.encrypt_legacy_settings!(db)
       ::Log.info { "Encrypted #{count} legacy settings rows" } if count > 0
+      credentials = Model::CredentialMigration.backfill!(db)
+      ::Log.info { "Encrypted #{credentials} legacy credentials" } if credentials > 0
     end
   end
 end

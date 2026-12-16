@@ -20,9 +20,9 @@ The scripts are methods wrapped by a [sam.cr](https://github.com/imdrasil/sam.cr
 
 Execute scripts as one-off container jobs.
 
-## Upgrading encrypted settings
+## Upgrading encrypted settings and credentials
 
-Both `start` and `task db:init` encrypt legacy settings and their versions after SQL migrations. Configure init with the same `PLACE_SERVER_SECRET` as the services that read settings. Stop existing writers and upgrade all readers before running init or allowing new writes. Older readers expect plaintext for `None`. The migration preserves visibility and can be rerun. Rolling back SQL migrations does not decrypt settings.
+Both `start` and `task db:init` encrypt legacy settings, settings versions and credentials after SQL migrations. Configure init with the same `PLACE_SERVER_SECRET` as the services that read settings. Stop existing writers and upgrade all readers before running init or allowing new writes. Older readers expect plaintext for `None` settings and credentials. The migration preserves visibility and can be rerun. Rolling back SQL migrations does not decrypt these values.
 
 ## Example
 
