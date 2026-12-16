@@ -74,12 +74,14 @@ module PlaceOS::Tasks::Secrets
   def rotate_secret(old_secret : String) : Int32
     Log.info { "rotating encrypted values to the new PLACE_SERVER_SECRET" }
 
+    # Rotate raw credential columns before the ORM reads them with the new secret.
+    rotated_credentials = Model::CredentialMigration.rotate!(PgORM::Database.pool, old_secret)
     totals = Hash(RotateResult, Int32).new(0)
     never_display = Encryption::Level::NeverDisplay
 
     # The level and id passed here must match what each model uses when it encrypts
     rotate_all(totals, "settings", Model::Settings, settings_string,
-      model.encryption_level, model.parent_id.as(String))
+      model.storage_level, model.parent_id.as(String))
     rotate_all(totals, "repository passwords", Model::Repository, password,
       never_display, model.id.as(String))
     rotate_all(totals, "tenant credentials", Model::Tenant, credentials,
@@ -91,7 +93,7 @@ module PlaceOS::Tasks::Secrets
     rotate_all(totals, "signage AI provider credentials", Model::SignageAIProvider, credentials,
       never_display, model.authority_id || "shared")
 
-    rotated = totals[RotateResult::Rotated]
+    rotated = totals[RotateResult::Rotated] + rotated_credentials
     failed = totals[RotateResult::Failed]
     if failed.zero?
       Log.info { "rotated #{rotated} encrypted values, 0 failed" }

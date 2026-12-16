@@ -27,6 +27,7 @@ services:
       - seccomp:unconfined
     environment:
       GITHUB_ACTION: ${GITHUB_ACTION:-}
+      PLACE_SERVER_SECRET: init-test-only
       <<: *postgresdb-client-env
 
   postgres:

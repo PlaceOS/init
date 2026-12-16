@@ -43,9 +43,9 @@ module PlaceOS::Tasks
   # current secret. On a real cluster those are under the old secret too.
   def self.reencrypt_settings_versions(secret : String) : Nil
     Model::Settings.all.each do |settings|
-      next if settings.settings_id.nil? || settings.encryption_level.none?
+      next if settings.settings_id.nil?
       EncryptedValue.new("sets", "settings_string", settings.id.as(String),
-        settings.parent_id.as(String), settings.encryption_level).reencrypt_with(secret)
+        settings.parent_id.as(String), settings.storage_level).reencrypt_with(secret)
     end
   end
 
@@ -83,7 +83,7 @@ module PlaceOS::Tasks
   describe Secrets do
     before_each do
       PgORM::Database.exec_sql <<-SQL
-        TRUNCATE "sets", "repo", "storages", "device_proxies", "signage_ai_providers" CASCADE
+        TRUNCATE "repo", "storages", "device_proxies", "signage_ai_providers" CASCADE
         SQL
     end
 
@@ -146,17 +146,59 @@ module PlaceOS::Tasks
       values.zip(plain) { |value, text| value.decrypt.should eq text }
     end
 
-    it "leaves unencrypted values alone" do
+    it "rotates every registered credential before reading it through the model" do
+      authority = Model::Generator.authority.save!
+      oauth = Model::Generator.oauth_strat(authority).save!
+      application = Model::Generator.doorkeeper_application(authority)
+      application.secret = "initial"
+      application.save!
+      Model::Generator.ldap_strat(authority).save!
+      Model::Generator.broker.save!
+      Model::Generator.trigger_instance.save!
+      Model::Generator.user(authority).save!
+      db = PgORM::Database.pool
+
+      Model::Credentials::FIELDS.each do |table, columns|
+        columns.each do |column|
+          context = "#{table}.#{column}"
+          old = Model::Credentials.encrypt("test-#{context}", context, OLD_SECRET)
+          db.exec(%(UPDATE "#{table}" SET "#{column}" = $1), args: [old]).rows_affected.should be > 0
+        end
+      end
+
+      Secrets.rotate_secret(OLD_SECRET).should eq 0
+
+      oauth.reload!.client_secret.should eq "test-oauth_strat.client_secret"
+      Model::Credentials::FIELDS.each do |table, columns|
+        columns.each do |column|
+          context = "#{table}.#{column}"
+          db.query_all(%(SELECT "#{column}" FROM "#{table}"), as: String).each do |raw|
+            raw.should start_with(Model::Credentials::PREFIX)
+            Model::Credentials.decrypt(raw, context).should eq "test-#{context}"
+          end
+        end
+      end
+    end
+
+    it "rotates None settings and their existing versions with the Support key" do
       zone = Model::Generator.zone.save!
-      plain = Model::Generator.settings(
+      settings = Model::Generator.settings(
         settings_string: "name: lobby\n",
         encryption_level: Encryption::Level::None,
         zone: zone,
       ).save!
+      values = [settings, settings.history.first].map do |row|
+        EncryptedValue.new("sets", "settings_string", row.id.as(String), zone.id.as(String), Encryption::Level::Support)
+      end
+      values.each { |value| value.reencrypt_with(OLD_SECRET).should eq "name: lobby\n" }
 
       Secrets.rotate_secret(OLD_SECRET).should eq 0
 
-      Model::Settings.find!(plain.id.as(String)).settings_string.should eq "name: lobby\n"
+      values.each do |value|
+        value.raw.should start_with("\e")
+        value.decrypt.should eq "name: lobby\n"
+        Model::Settings.find!(value.id).encryption_level.none?.should be_true
+      end
     end
   end
 end

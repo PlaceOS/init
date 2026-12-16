@@ -18,13 +18,8 @@ module PlaceOS::Tasks::Database
     pg_user : String? = nil,
     pg_password : String? = nil,
   )
-    pg_user = "postgres" if pg_user.nil?
-    pg_password = "" if pg_password.nil?
-
-    Micrate::DB.connection_url = "postgresql://#{pg_user}:#{pg_password}@#{pg_host}:#{pg_port}/#{pg_db}"
-    Micrate::DB.connect do |db|
-      PlaceOS.check_migration!(Micrate.up(db), "database migration")
-    end
+    configure_micrate_connection(pg_db, pg_host, pg_port, pg_user, pg_password)
+    PlaceOS.migrate_database!
   end
 
   private def configure_micrate_connection(pg_db, pg_host, pg_port, pg_user, pg_password)
@@ -123,7 +118,7 @@ module PlaceOS::Tasks::Database
     sql = <<-SQL
       select 'drop table if exists "' || tablename || '" cascade;' from pg_tables
         where schemaname = 'public'
-  SQL
+      SQL
 
     PgORM::Database.configure do |settings|
       settings.host = pg_host
