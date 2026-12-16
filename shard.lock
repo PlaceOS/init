@@ -35,7 +35,7 @@ shards:
 
   connect-proxy:
     git: https://github.com/spider-gazelle/connect-proxy.git
-    version: 2.0.5
+    version: 2.0.6
 
   cron_parser:
     git: https://github.com/kostya/cron_parser.git
