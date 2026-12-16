@@ -46,7 +46,7 @@ dependencies:
 
   placeos-models:
     github: placeos/models
-    branch: fix/settings-at-rest
+    version: ">= 9.128.1"
 
   pg-orm:
     github: spider-gazelle/pg-orm
