@@ -79,7 +79,7 @@ module PlaceOS::Tasks::Secrets
 
     # The level and id passed here must match what each model uses when it encrypts
     rotate_all(totals, "settings", Model::Settings, settings_string,
-      model.encryption_level, model.parent_id.as(String))
+      model.storage_level, model.parent_id.as(String))
     rotate_all(totals, "repository passwords", Model::Repository, password,
       never_display, model.id.as(String))
     rotate_all(totals, "tenant credentials", Model::Tenant, credentials,
