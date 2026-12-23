@@ -170,6 +170,7 @@ module PlaceOS::Tasks::Entities
     base : String,
     redirect_uri : String? = nil,
     scope : String? = nil,
+    skip_authorization : Bool = false,
   )
     authority = Model::Authority.find!(authority) if authority.is_a?(String)
     authority_id = authority.id.as(String)
@@ -194,6 +195,7 @@ module PlaceOS::Tasks::Entities
       application.uid = application_id
       application.scopes = scope
       application.owner_id = authority_id
+      application.skip_authorization = skip_authorization
       application
     end
   rescue e

@@ -67,6 +67,20 @@ module PlaceOS
         Model::User.find_by_email(authority.id.as(String), "administrator@example.com").not_nil!.sys_admin.should be_true
       end
 
+      it "skips the consent screen for the backoffice application" do
+        start_platform_install("fresh-customer.example.com")
+
+        application = Model::DoorkeeperApplication.where(name: "backoffice").first
+        application.skip_authorization.should be_true
+      end
+
+      it "requires consent for other applications by default" do
+        authority = Model::Generator.authority.save!
+
+        application = Entities.create_application(authority: authority, name: "other", base: "https://example.com")
+        application.skip_authorization.should be_false
+      end
+
       it "attaches an existing unowned configured domain to management staff" do
         authority = Model::Generator.authority("legacy-unowned.example.com").save!
 

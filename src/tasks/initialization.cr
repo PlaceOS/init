@@ -36,7 +36,7 @@ module PlaceOS::Tasks::Initialization
       organisation = Entities.create_management_organisation(authority)
 
       Entities.create_user(authority: authority, name: username, email: email, password: password, sys_admin: true)
-      Entities.create_application(authority: authority, name: application_name, base: application_base)
+      Entities.create_application(authority: authority, name: application_name, base: application_base, skip_authorization: true)
 
       if analytics_route
         analytics_redirect_uri = File.join(application_base, analytics_route, ANALYTICS_CALLBACK_PATH)
