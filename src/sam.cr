@@ -295,11 +295,12 @@ namespace "create" do
   desc "Creates an application"
   task "application" do |_, args|
     arguments = {
-      authority:    required_argument(args, "authority").to_s,
-      name:         (args["name"]? || "backoffice").to_s,
-      base:         (args["base"]? || "http://localhost:8080").to_s,
-      redirect_uri: args["redirect_uri"]?.try &.to_s,
-      scope:        args["scope"]?.try &.to_s,
+      authority:          required_argument(args, "authority").to_s,
+      name:               (args["name"]? || "backoffice").to_s,
+      base:               (args["base"]? || "http://localhost:8080").to_s,
+      redirect_uri:       args["redirect_uri"]?.try &.to_s,
+      scope:              args["scope"]?.try &.to_s,
+      skip_authorization: args["skip_authorization"]?.try(&.to_s.downcase) == "true",
     }
 
     PlaceOS::Tasks.create_application(**arguments)
